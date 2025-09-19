@@ -1,0 +1,122 @@
+---
+title: "s19842-Mini Project-STA 4063"
+output: html_document
+date: "2025-08-29"
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+## R Markdown
+
+# Load the dataset
+heart <- read.csv("heart_disease_uci.csv", header = TRUE, na.strings = c("","NA"))
+
+# View the first few rows
+head(heart)
+
+# Structure of the dataset
+str(heart)
+
+# Select only numerical variables for analysis
+# (removing id, dataset, and categorical ones if needed)
+heartData <- subset(heart, select = c(age, trestbps, chol, thalch, oldpeak))
+
+# View the head
+head(heartData)
+
+# Check for missing values
+sum(is.na(heartData))
+
+# Summary of variables
+summary(heartData)
+
+# Standard deviations
+sapply(heartData, sd, na.rm = TRUE)
+
+# Load ggplot2 for scatter plots
+library(ggplot2)
+
+# Example scatterplots
+scPlot1 <- ggplot(heartData, aes(x = age, y = trestbps)) +
+  geom_point(color="blue") +
+  geom_smooth(method=lm, color="red") +
+  xlab("Age") + ylab("Resting Blood Pressure")
+scPlot1
+
+scPlot2 <- ggplot(heartData, aes(x = chol, y = thalch)) +
+  geom_point(color="blue") +
+  geom_smooth(method=lm, color="red") +
+  xlab("Cholesterol") + ylab("Maximum Heart Rate Achieved")
+scPlot2
+
+scPlot3 <- ggplot(heartData, aes(x = oldpeak, y = thalch)) +
+  geom_point(color="blue") +
+  geom_smooth(method=lm, color="red") +
+  xlab("ST Depression (Oldpeak)") + ylab("Max Heart Rate")
+scPlot3
+
+# Correlation analysis
+library(corrplot)
+corrplot(cor(heartData, use="complete.obs"), method="number", order="FPC", type="lower")
+
+# Multiple Linear Regression
+lmHeart <- lm(thalch ~ age + trestbps + chol + oldpeak, data = heartData)
+summary(lmHeart)
+
+# Bayesian Regression
+library(BAS)
+
+# Simple Bayesian regression: thalach ~ age
+age.lm <- lm(thalch ~ age, data = heartData)
+summary(age.lm)
+
+# Residuals and MSE
+resid <- residuals(age.lm)
+n <- length(resid)
+MSE <- 1/(n-2) * sum((resid ^ 2))
+MSE
+
+# Residual plots
+result <- data.frame(fitted_values = fitted.values(age.lm),
+                     residuals = resid)
+
+ggplot(result, aes(x = fitted_values, y = residuals)) +
+  geom_point(color="blue", size=2) +
+  geom_abline(intercept=0, slope=0, color="red") +
+  xlab("Fitted Values (Heart Rate)") +
+  ylab("Residuals")
+
+# Normal probability plot
+plot(age.lm, which=2)
+
+# Confidence Intervals
+confint(age.lm)
+
+# Bayesian Multiple Linear Regression
+heart.bas <- bas.lm(thalch ~ age + trestbps + chol + oldpeak,
+                    data = heartData,
+                    prior = "BIC",
+                    modelprior = uniform())
+
+summary(heart.bas)
+
+coef(heart.bas)
+
+# Best Model Selection
+best <- which.max(heart.bas$logmarg)
+bestModel <- heart.bas$which[[best]]
+bestGamma <- rep(0, heart.bas$n.vars)
+bestGamma[bestModel + 1] = 1
+bestGamma
+
+# Best Bayesian model
+heart.bestBIC <- bas.lm(thalch ~ age + trestbps + chol + oldpeak,
+                        data = heartData,
+                        prior = "BIC",
+                        n.models = 1,
+                        bestmodel = bestGamma,
+                        modelprior = uniform())
+
+coef(heart.bestBIC)
